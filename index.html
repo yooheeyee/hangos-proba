@@ -88,7 +88,7 @@ small.muted{color:var(--muted);font-style:normal}
 .chk li label{display:flex;gap:10px;align-items:center;cursor:pointer;width:100%}
 .ord{list-style:none;padding:0;margin:12px 0 0;display:flex;flex-direction:column;gap:6px;touch-action:none}
 .ord li{display:flex;gap:8px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;user-select:none;-webkit-user-select:none}
-.ord li .grip{cursor:grab;font-family:var(--mono);color:var(--muted);padding:0 4px;touch-action:none}
+.ord{counter-reset:ordc}.ord li{counter-increment:ordc}.ord li::before{content:counter(ordc) ".";font-weight:700;min-width:1.6em}.ordn{display:inline-block;min-width:1.8em;font-weight:700}.ordhint{margin:8px 0 0}.ord li .grip{cursor:grab;font-family:var(--mono);color:var(--muted);padding:0 4px;touch-action:none}
 .ord li .tx{flex:1}
 .ord li.drag{opacity:.6;border-style:dashed}
 .ord li.good{border-color:var(--ok);background:var(--ok-soft)} .ord li.bad{border-color:var(--red);background:var(--red-soft)}
@@ -8762,7 +8762,7 @@ function askHTML(t){
   }
   if(t.type==='order'){
     if(order.length!==t.items.length)order=shuffle(t.items.map((_,i)=>i));
-    return `<ol class="ord" id="ord">${order.map((ix,p)=>`<li data-ix="${ix}"><span class="grip" aria-hidden="true">⋮⋮</span><span class="tx">${esc(t.items[ix])}</span>
+    return `<p class="meta ordhint">Tedd sorrendbe húzással vagy a ▲ ▼ gombokkal: legfelül legyen az 1. lépés. (A vizsgalapon a lépések előtti pontozott vonalra írod a sorszámot: 1, 2, 3…)</p><ol class="ord" id="ord">${order.map((ix,p)=>`<li data-ix="${ix}"><span class="grip" aria-hidden="true">⋮⋮</span><span class="tx">${esc(t.items[ix])}</span>
       <button type="button" data-up="${p}" aria-label="feljebb">▲</button><button type="button" data-dn="${p}" aria-label="lejjebb">▼</button></li>`).join('')}</ol>`;
   }
   return '';
@@ -8786,7 +8786,7 @@ function wireOrder(t){
   const end=()=>{if(!drag)return;drag.classList.remove('drag');drag=null;order=[...ol.children].map(li=>+li.dataset.ix);redrawOrder(t)};
   ol.addEventListener('pointerup',end);ol.addEventListener('pointercancel',end);
 }
-function redrawOrder(t){const box=$('#ord').parentNode;$('#ord').outerHTML=askHTML(t);wireOrder(t)}
+function redrawOrder(t){const box=$('#ord').parentNode;$('#ord').outerHTML=askHTML(t).replace(/^<p class="meta ordhint">.*?<\/p>/,'');wireOrder(t)}
 
 /* ---------- scoring ---------- */
 function score(t){
@@ -8920,7 +8920,7 @@ function keyHTML(t){
   }
   if(t.type==='under')h+='<ul class="items">'+t.items.map((it,i)=>(it.q&&(i===0||t.items[i-1].q!==it.q)?`<li class="subq">${esc(it.q)}</li>`:'')+`<li>${it.ok?red('<u>'+esc(it.t)+'</u>'):esc(it.t)}</li>`).join('')+'</ul>';
   if(t.type==='order')h+=t.keyLine?'<ul class="items">'+t.items.map(x=>`<li>${esc(x)}</li>`).join('')+`</ul><p class="line">${esc(t.keyLabel||'')} ${red(esc(t.keyLine))}</p>`
-      :'<ol class="items">'+(t.seq||t.items.map((_,i)=>i)).map(i=>`<li>${red(esc(t.items[i]))}</li>`).join('')+'</ol>';
+      :'<ol class="items">'+(t.seq||t.items.map((_,i)=>i)).map((i,n)=>`<li><b class="ordn">${n+1}.</b>${red(esc(t.items[i]))}</li>`).join('')+'</ol>';
   if(t.type==='classify'){
     h+='<ul class="items">'+t.items.map(it=>`<li>${esc(it[0])} ${esc(it[1])}</li>`).join('')+'</ul>';
     const nums=g=>t.items.filter((_,i)=>t.key[i]===g).map(it=>it[0]).join(', ');
