@@ -9184,7 +9184,7 @@ function progCode(){const o=JSON.parse(JSON.stringify(S));delete o.queue;delete 
   ['mastered','hard','passed','seen'].forEach(k=>{if(o[k])o[k]=Object.keys(o[k]).filter(x=>o[k][x])});return 'EU1:'+b64e(JSON.stringify(o))}
 function codeDialog(out){const d=document.createElement('dialog');d.className='ov';d.setAttribute('aria-label','Mentőkód');
   d.innerHTML=`<div class="ovhead"><h2>${out?'Mentőkód':'Mentőkód betöltése'}</h2><button type="button" class="ovx" aria-label="Bezárás">✕</button></div>
-    <div class="ovbody"><p style="margin:4px 4px 8px">${out?'Ez a kód a mostani haladásodat tartalmazza. Másold ki, és tedd el (például küldd el magadnak üzenetben). Másik eszközön vagy böngészőben a „Mentőkód betöltése” gombbal visszatöltheted.':'Illeszd be a korábban kimásolt mentőkódot. A kódban lévő haladást összefésülöm az itteni haladással, így semmi nem vész el.'}</p>
+    <div class="ovbody"><p style="margin:4px 4px 8px">${out?'Ez a kód a mostani haladásodat tartalmazza. Másold ki, és tedd el (például küldd el magadnak üzenetben). Másik eszközön vagy böngészőben a „Mentőkód betöltése” gombbal visszatöltheted.':'Illeszd be a korábban kimásolt mentőkódot. A betöltés összefésüli a kódban lévő haladást az itteni haladással: ami bármelyikben megvan, megmarad, semmi nem vész el.'}</p>
     <textarea id="codeBox" style="min-height:140px;font-family:var(--mono);font-size:12px" ${out?'readonly':''} spellcheck="false"></textarea><p id="codeMsg" class="meta" style="margin:8px 4px 0"></p></div>
     <div class="ovfoot" style="gap:8px"><button type="button" class="no">Bezárás</button><button class="primary yes" type="button">${out?'Másolás':'Betöltés'}</button></div>`;
   document.body.appendChild(d);d.addEventListener('close',()=>d.remove());
@@ -9195,7 +9195,7 @@ function codeDialog(out){const d=document.createElement('dialog');d.className='o
     try{const v=box.value.trim();if(!v.startsWith('EU1:'))throw 0;const o=JSON.parse(b64d(v.slice(4)));const set=a=>Object.fromEntries((a||[]).map(x=>[x,true]));
       ['mastered','hard','passed','seen'].forEach(k=>{o[k]=set(o[k])});
       o.cur=o.cur||SECTIONS[0].id;S=Object.assign({mastered:{},tries:{},fixed:{}},mergeProg(S,o),{at:Date.now()});if(!S.queue)S.queue={};applyOld(true);
-      save();if(remote){clearTimeout(pushTimer);pushTimer=null;push()}d.close();view={phase:'ask'};render();syncNote('Mentőkód betöltve ✓')}
+      save();if(remote){clearTimeout(pushTimer);pushTimer=null;push()}d.close();view={phase:'ask'};render();syncNote('Mentőkód összefésülve ✓')}
     catch(e){msg.textContent='Ez nem érvényes mentőkód. A teljes kódot másold be, az „EU1:” kezdettel együtt.'}};
   d.showModal();if(out){box.focus();box.select()}else box.focus()}
 function oldLabel(){const b=$('#oldTg');if(b)b.textContent=S.old?'2019 előtti feladatok elrejtése':'2019 előtti feladatok is ('+ALLSECS.reduce((n,x)=>n+x._all.filter(t=>!RECENT(t)).length,0)+')'}
