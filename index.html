@@ -9221,8 +9221,12 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
   const on=()=>!!S.tts;
   const stopRec=()=>{if(rec){try{rec.onend=null;rec.abort()}catch(e){}rec=null}document.querySelectorAll('.listening').forEach(x=>x.classList.remove('listening'))};
   const say=(t,done)=>{stopRec();const g=++gen;t=t&&clean(t);if(!SS||!t){if(done)done();return}SS.cancel();const parts=t.split(/(?<=[.!?:;])\s+/).filter(Boolean);
-    parts.forEach((part,k)=>{const u=new SpeechSynthesisUtterance(part);u.lang='hu-HU';if(huVoice)u.voice=huVoice;u.rate=1;u.pitch=S.ttsDeep===false?1:0.7;
-      if(k===parts.length-1)u.onend=()=>{if(g===gen&&done)setTimeout(done,250)};SS.speak(u)})};
+    stat('🔊 Felolvasom…');let fin=false,t0=Date.now(),quiet=0;const end=()=>{if(fin)return;fin=true;clearInterval(poll);if(g===gen&&done)setTimeout(done,350)};
+    const poll=setInterval(()=>{if(g!==gen){fin=true;clearInterval(poll);return}const el=Date.now()-t0;if(el>1200&&!SS.speaking&&!SS.pending){if(++quiet>=2)end()}else quiet=0;if(el>t.length*110+4000)end()},300);
+    setTimeout(()=>{if(g!==gen)return;parts.forEach((part,k)=>{const u=new SpeechSynthesisUtterance(part);u.lang='hu-HU';if(huVoice)u.voice=huVoice;u.rate=1;u.pitch=S.ttsDeep===false?1:0.7;
+      if(k===parts.length-1){u.onend=end;u.onerror=end}SS.speak(u)})},80)};
+  let statEl=null;const stat=(m,cls)=>{if(!statEl){statEl=document.createElement('button');statEl.type='button';statEl.id='ttsStat';statEl.onclick=()=>{if(statEl.dataset.retry&&lastListen)listen(lastListen)};document.body.appendChild(statEl)}
+    statEl.hidden=!on();statEl.textContent=m;statEl.className=cls||'';statEl.dataset.retry=cls==='err'||cls==='idle'?'1':''};let lastListen=null;
   const txt=(el,drop)=>{const c=el.cloneNode(true);c.querySelectorAll(drop).forEach(x=>x.remove());
     c.querySelectorAll('.dash,.hj,.mvto').forEach(x=>x.remove());c.querySelectorAll('input[type=text],textarea,select').forEach(x=>x.replaceWith(document.createTextNode(' ')));
     c.querySelectorAll('td,th,li,p,div,label').forEach(x=>x.append(document.createTextNode('. ')));
@@ -9232,20 +9236,31 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
   const label=()=>{const b=document.getElementById('ttsTg');if(b)b.textContent=on()?'Hangos mód: be':'Hangos mód: ki';const f=document.getElementById('ttsFab');if(f){f.textContent=on()?'🔊 Hangos':'✍️ Írásos';f.setAttribute('aria-pressed',on())}};
   const nrm=t=>t.toLowerCase().replace(/[.!?,]/g,'').trim();
   // one spoken answer per field; commands: "következő"/"nem tudom" = leave it empty, "kész"/"értékelés" = score now, "ismételd" = read again
-  function listen(onText){if(!micOK||!on())return;stopRec();let r;try{r=new SR()}catch(e){return blocked()}rec=r;r.lang='hu-HU';r.interimResults=false;r.maxAlternatives=1;let got=false;
-    r.onresult=e=>{got=true;onText(e.results[0][0].transcript)};
-    r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'||e.error==='audio-capture'){got=true;blocked()}};
+  let errN=0;function listen(onText){lastListen=onText;if(!micOK||!on())return;stopRec();let r;try{r=new SR()}catch(e){return blocked()}rec=r;r.lang='hu-HU';r.interimResults=false;r.maxAlternatives=1;let got=false;
+    r.onstart=()=>stat('🎤 Most beszélj!','mic');
+    r.onresult=e=>{got=true;errN=0;const t=e.results[0][0].transcript;stat('Hallottam: '+t);onText(t)};
+    r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'||e.error==='audio-capture'){got=true;blocked();stat('Mikrofon hiba: '+e.error,'err')}
+      else if(e.error!=='no-speech'&&e.error!=='aborted'){if(++errN>=4){got=true;stat('Mikrofon hiba: '+e.error+'. Koppints ide az újrapróbáláshoz.','err')}}};
     r.onend=()=>{if(rec===r)rec=null;if(!got&&on())setTimeout(()=>{if(on()&&!rec)listen(onText)},300)};   // silence: listen again
-    try{r.start()}catch(e){blocked()}}
+    try{r.start()}catch(e){stat('A figyelés nem indult el. Koppints ide.','err')}}
+  // several answers said in one breath ("fej, nyak, törzs" or "fej nyak törzs"): split them into the next empty fields, by the answers this task accepts
+  function splitMulti(t,room){if(room<2)return [t];const tk=typeof TASK!=='undefined'&&view&&TASK[view.taskId];if(!tk)return [t];const acc=[];const add=it=>{if(!it)return;(it.acc||[it.show||it]).forEach(a=>{if(typeof a==='string')acc.push(norm(a).replace(/\s+/g,' ').trim())})};
+    (tk.items||[]).forEach(add);(tk.groups||[]).forEach(g=>(g.items||[]).forEach(add));
+    const n=norm(t).replace(/[.,;!?]/g,' ').replace(/\s+/g,' ').trim(),own=new Array(n.length).fill(-1);let id=0;
+    [...new Set(acc)].filter(a=>a.length>=3).sort((a,b)=>b.length-a.length).forEach(a=>{let i=-1;while((i=n.indexOf(a,i+1))>=0){const j=i+a.length;if((i&&n[i-1]!==' ')||(j<n.length&&n[j]!==' '))continue;if(own.slice(i,j).some(x=>x>=0))continue;own.fill(id++,i,j)}});
+    const seg=[];let cur='',o=-2;for(let i=0;i<n.length;i++){if(own[i]!==o){if(cur.trim())seg.push([o,cur.trim()]);cur='';o=own[i]}cur+=n[i]}if(cur.trim())seg.push([o,cur.trim()]);
+    const out=seg.filter(([o,x])=>o>=0||!/^((és|meg|aztán|utána|következő|még|valamint|illetve)\s*)+$/.test(x)).map(x=>x[1]);
+    if(seg.filter(x=>x[0]>=0).length<2)return [t];if(out.length>room){out.splice(room-1,out.length,out.slice(room-1).join(' '))}return out}
   function fields(){return [...document.querySelectorAll('#ask input[type=text],#ask textarea')].filter(x=>!x.disabled)}
   function askField(k){const fs=fields(),f=document.getElementById('ask');if(!f||!on())return;
-    if(document.querySelector('#ask select,#ask input[type=checkbox],#ask .under,#ask [draggable]')&&!fs.length)return say('Ezt a feladatot most írásban oldd meg, utána folytatjuk szóban.');
+    if(document.querySelector('#ask select,#ask input[type=checkbox],#ask .under,#ask [draggable]')&&!fs.length)return say('Ezt a feladatot most írásban oldd meg, utána folytatjuk szóban.',()=>stat('✍️ Ezt írásban oldd meg','idle'));
     if(k>=fs.length)return say('Rendben, nézzük!',()=>{const b=f.querySelector('button[type=submit]');if(b)b.click()});
     if(fs[k].value.trim())return askField(k+1);   // already written by hand before switching: keep it
-    const inp=fs[k],pr=prompt(inp,k,fs);return say(pr,()=>{if(!on())return;inp.focus({preventScroll:false});inp.classList.add('listening');
+    const inp=fs[k],pr=prompt(inp,k,fs);return say(pr,()=>{if(!on())return;inp.scrollIntoView({block:'center',behavior:'smooth'});inp.classList.add('listening');
     listen(t=>{inp.classList.remove('listening');const n=nrm(t);
       if(/^(kész|értékelés|értékeld)$/.test(n)){const b=f.querySelector('button[type=submit]');if(b)b.click();return}
       if(/^(ismételd|ismét|újra)$/.test(n)){lastLbl=null;return askField(k)}
+      if(!/^(következő|nem tudom|kihagyom|tovább)$/.test(n)&&!inp.closest('td')){const ps=splitMulti(t,fs.length-k);if(ps.length>1){ps.forEach((x,j)=>{const f2=fs[k+j];if(f2&&!f2.value.trim()){f2.value=x;f2.dispatchEvent(new Event('input',{bubbles:true}))}});return askField(k+ps.length)}}
       if(!/^(következő|nem tudom|kihagyom|tovább)$/.test(n)){inp.value=(inp.value?inp.value+' ':'')+t;inp.dispatchEvent(new Event('input',{bubbles:true}))}
       askField(k+1)})})}
   // a tanuló 2026-12-01: read the question part by part: the title first, then before each answer only what that answer belongs to
@@ -9291,7 +9306,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
   new MutationObserver(()=>{clearTimeout(check.t);check.t=setTimeout(check,200)}).observe(document.getElementById('main'),{childList:true,subtree:true});
   const b=document.getElementById('ttsTg');if(b){b.title=SS?'Felolvasom a kérdéseket, te szóban válaszolsz':'Ez a böngésző nem tud felolvasni';
     b.onclick=()=>{if(!SS){b.textContent='Ez a böngésző nem tud felolvasni';return}S.tts=!S.tts;save();label();
-      if(S.tts){lastQ='';micOK=!!SR;check()}else{gen++;SS.cancel();stopRec()}};}
+      if(S.tts){lastQ='';micOK=!!SR;check()}else{gen++;SS.cancel();stopRec()}if(statEl)statEl.hidden=!S.tts};}
   // a tanuló 2026-12-01: switch between written and spoken mode any time, also mid-section, with one tap (floating button); progress is untouched
   const fab=document.createElement('button');fab.type='button';fab.id='ttsFab';fab.title='Váltás írásos és hangos mód között';fab.onclick=()=>b&&b.click();document.body.appendChild(fab);
   function vcLabel(){const b=document.getElementById('ttsVc');if(!b)return;b.hidden=!SS;
@@ -9300,7 +9315,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
     vb.onclick=()=>{if(S.ttsDeep!==false)S.ttsDeep=false;else{S.ttsDeep=true;S.ttsV=((S.ttsV||0)+1)%Math.max(1,HU.length)}pickVoice();save();vcLabel();say('Így hangzik ez a hang. Kezdhetjük?')}}}
   vcLabel();
   label();
-  const st=document.createElement('style');st.textContent='#ask .listening{outline:3px solid var(--orange,#e67300);outline-offset:2px}#ttsFab{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:50;padding:10px 14px;border-radius:999px;font-size:15px;box-shadow:0 2px 8px rgba(0,0,0,.25)}';document.head.appendChild(st);
+  const st=document.createElement('style');st.textContent='#ask .listening{outline:3px solid var(--orange,#e67300);outline-offset:2px}#ttsStat{position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:50;max-width:calc(100vw - 150px);padding:10px 14px;border-radius:999px;font-size:15px;box-shadow:0 2px 8px rgba(0,0,0,.25);text-align:left}#ttsStat:empty{display:none}#ttsStat.mic{background:var(--ok-soft);color:var(--ok);border-color:var(--ok);font-weight:700}#ttsStat.err{background:var(--red-soft);color:var(--red);border-color:var(--red)}#ttsFab{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:50;padding:10px 14px;border-radius:999px;font-size:15px;box-shadow:0 2px 8px rgba(0,0,0,.25)}';document.head.appendChild(st);
   window.addEventListener('pagehide',()=>{if(SS)SS.cancel();stopRec()});
   setTimeout(check,600)})();
 </script>
