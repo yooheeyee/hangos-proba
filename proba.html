@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mikrofon próba</title>
+<style>
+:root{--bg:#f6f7f9;--fg:#1d2430;--card:#fff;--ok:#1f7a3f;--bad:#b3261e;--mut:#5b6575}
+@media (prefers-color-scheme:dark){:root{--bg:#14171c;--fg:#e8ebf0;--card:#1f242c;--ok:#5fd08a;--bad:#ff8a80;--mut:#9aa4b2}}
+body{margin:0;background:var(--bg);color:var(--fg);font:18px/1.45 system-ui,sans-serif}
+main{max-width:560px;margin:0 auto;padding:20px 16px}
+h1{font-size:24px;margin:0 0 8px}
+button{font-size:20px;padding:14px 22px;border-radius:12px;border:0;background:#1f4e79;color:#fff;width:100%}
+.card{background:var(--card);border-radius:12px;padding:14px 16px;margin:14px 0}
+#st{font-size:22px;font-weight:700}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+#log{color:var(--mut);font-size:16px;white-space:pre-wrap}
+</style></head><body><main>
+<h1>Mikrofon próba</h1>
+<p>Csak egyszer kell megnyomnod a gombot. Utána 3 kört megy le nyomkodás nélkül: felolvas egy kérdést, te válaszolsz, és visszamondja, amit hallott.</p>
+<button id="go" type="button">Indítás (csak ezt az egyet kell megnyomni)</button>
+<div class="card"><div id="st">Még nem indult.</div></div>
+<div class="card"><div id="log"></div></div>
+<script>
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition,SS=window.speechSynthesis;
+const st=document.getElementById('st'),log=document.getElementById('log');
+const L=t=>{log.textContent+=t+'\n'};const S=(t,c)=>{st.textContent=t;st.className=c||''};
+let hu=null;const pv=()=>{if(SS)hu=SS.getVoices().find(v=>/^hu/i.test(v.lang))||null};if(SS){pv();SS.onvoiceschanged=pv}
+function say(t,done){if(!SS){done&&done();return}SS.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='hu-HU';if(hu)u.voice=hu;u.pitch=0.7;u.onend=()=>setTimeout(()=>done&&done(),250);u.onerror=()=>done&&done();SS.speak(u)}
+const Q=['Mondd meg, milyen nap van ma!','Mondj egy csontot!','Mondd azt, hogy kész!'];let round=0,okRounds=0;
+function listen(onText,tries){let r;try{r=new SR()}catch(e){return fail('Nem tudtam elindítani a felismerést: '+e.message)}
+  r.lang='hu-HU';r.interimResults=false;r.maxAlternatives=1;let got=false;
+  r.onresult=e=>{got=true;onText(e.results[0][0].transcript)};
+  r.onerror=e=>{L('hiba: '+e.error);if(e.error==='not-allowed'||e.error==='service-not-allowed'||e.error==='audio-capture'){got=true;fail('A mikrofont nem engedte ('+e.error+').')}};
+  r.onend=()=>{if(!got){if((tries||0)<4){L('csend, újra figyelek…');listen(onText,(tries||0)+1)}else fail('Nem hallottam semmit.')}};
+  try{r.start();L('figyelek ('+(round+1)+'. kör)…')}catch(e){fail('A felismerés nem indult el gombnyomás nélkül: '+e.message)}}
+function fail(m){S('NEM MŰKÖDIK: '+m,'bad');say('Sajnos ez így nem működik.')}
+function next(){if(round>=Q.length){S(okRounds>=2?'MŰKÖDIK! '+okRounds+' kör ment le nyomkodás nélkül.':'Csak '+okRounds+' kör ment le.',okRounds>=2?'ok':'bad');say(okRounds>=2?'Működik, nem kell nyomkodnod.':'Nem működik rendesen.');return}
+  S((round+1)+'. kör: figyelj a kérdésre…');say(Q[round],()=>{S((round+1)+'. kör: most beszélj!');listen(t=>{L('hallottam: '+t);okRounds++;say('Ezt hallottam: '+t,()=>{round++;next()})})})}
+document.getElementById('go').onclick=()=>{log.textContent='';round=0;okRounds=0;
+  L('böngésző: '+navigator.userAgent);L('felolvasás: '+(SS?'van':'NINCS')+', magyar hang: '+(hu?hu.name:'nincs külön'));L('beszédfelismerés: '+(SR?'van':'NINCS'));
+  if(!SR)return fail('Ez a böngésző nem tud beszédet felismerni (a Brave például nem). Nyisd meg Chrome-ban.');next()};
+</script>
+</main></body></html>
