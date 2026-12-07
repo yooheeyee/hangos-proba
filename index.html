@@ -8323,9 +8323,10 @@ const plW=w=>{if(/n[ae]k$/.test(w))return w;w=w.replace(/^(.{3,}[ae])i$/,'$1');
     // a tanuló 2026-11-30: -val/-vel (sínnel = sínekkel) and possessive -ja/-je (korrekciója = korrekció) do not change the meaning
   const m=w.match(/^(.{3,})(ok|ek|ök|ak)$/)||w.match(/^(.{4,})(k)$/);return m?m[1].replace(/á$/,'a').replace(/é$/,'e'):w},plF=s=>noArt(norm(s)).split(' ').map(plW).join(' ');
 const accepts=(cell,v,star)=>two(()=>acceptsStrict(cell,v,star))>0;
+const psS=x=>{const L=LOOSE;LOOSE=false;try{return plF(x).split(' ').map(w=>w.replace(/^(.{3,}?)j?[ae]$/,'$1')).join('')}finally{LOOSE=L}};
 const pfS=x=>{const L=LOOSE;LOOSE=false;try{return plF(x).replace(/[ -]/g,'')}finally{LOOSE=L}};   // compound together/apart compared on the strict word forms
 const slashExp=v=>{const m=String(v).match(/(\S+)\/(\S+)/);return m?[String(v).replace(m[0],m[1]),String(v).replace(m[0],m[2])]:[]};   // a tanuló 2026-12-01: "pótlása/adása" counts if one of the two words is the key's (with the warning)
-const acceptsStrict=(cell,v,star)=>{const n=norm(v);return !!n&&((LOOSE&&/\S\/\S/.test(String(v))&&!cell.acc.some(a=>String(a).includes('/'))&&slashExp(v).some(x=>acceptsStrict(cell,x,star)))||cell.acc.some(a=>noArt(norm(a))===noArt(n)||(LOOSE&&noArt(norm(a)).replace(/[ -]/g,'')===noArt(n).replace(/[ -]/g,''))||(LOOSE&&pfS(a)===pfS(v))||   /* a tanuló 2026-11-28: writing a compound together or apart is a spelling mistake (accepted with the warning) */(/\(/.test(a)&&noArt(norm(noPar(a)))===noArt(n))||plF(a)===plF(n)||(/\(/.test(a)&&plF(noPar(a))===plF(n)))||(/[\/,]/.test(String(v))&&cell.acc.some(a=>String(a).includes('/')&&slashSub(v,a)))||cell.acc.some(a=>sameBag(a,v))||(!!star&&!cell.nofuzzy&&cell.acc.some(a=>fuzzy(a,v)))||(!!cell.kw&&cell.kw.every(r=>r.test(n))))};
+const acceptsStrict=(cell,v,star)=>{const n=norm(v);return !!n&&((LOOSE&&/\S\/\S/.test(String(v))&&!cell.acc.some(a=>String(a).includes('/'))&&slashExp(v).some(x=>acceptsStrict(cell,x,star)))||cell.acc.some(a=>noArt(norm(a))===noArt(n)||(LOOSE&&noArt(norm(a)).replace(/[ -]/g,'')===noArt(n).replace(/[ -]/g,''))||(LOOSE&&pfS(a)===pfS(v))||(LOOSE&&psS(a)===psS(v)&&String(a).trim().split(/\s+/).length!==String(v).trim().split(/\s+/).length)||   /* a tanuló 2026-12-07: a compound written apart with a possessive ending (vér mennyisége = vérmennyiség), orange */   /* a tanuló 2026-11-28: writing a compound together or apart is a spelling mistake (accepted with the warning) */(/\(/.test(a)&&noArt(norm(noPar(a)))===noArt(n))||plF(a)===plF(n)||(/\(/.test(a)&&plF(noPar(a))===plF(n)))||(/[\/,]/.test(String(v))&&cell.acc.some(a=>String(a).includes('/')&&slashSub(v,a)))||cell.acc.some(a=>sameBag(a,v))||(!!star&&!cell.nofuzzy&&cell.acc.some(a=>fuzzy(a,v)))||(!!cell.kw&&cell.kw.every(r=>r.test(n))))};
 // a tanuló 2026-10-04: in 1.2.2 Izom- és idegszövet every wording accepted on any paper counts for the same point everywhere
 (()=>{const POOLS=[
   ['zsigeri szervek és erek fala','a zsigeri szervek és erek falában található','a zsigeri szervek és az erek falában található','a zsigeri szervek és erek falában'],
@@ -8385,7 +8386,8 @@ const hStem=w=>{for(let r=0;r<3;r++){const f=HSUF.find(x=>w.endsWith(x)&&w.lengt
 const cpre=(a,b)=>{let i=0;while(i<a.length&&i<b.length&&a[i]===b[i])i++;return i};
 // a tanuló 2026-11-23: a verb in singular or plural is the same word (válik = válnak, kerül = kerülnek)
 const vNum=(x,k)=>{const f=w=>w.length>=5&&/(nak|nek)$/.test(w)?w.slice(0,-3):w.replace(/ik$/,'');return x.length>=3&&k.length>=3&&f(x)===f(k)&&x!==k&&(/(nak|nek|ik)$/.test(x)||/(nak|nek|ik)$/.test(k))};
-function uHit(w,v){const r=two(()=>{const ks=words(w),aw=words(defSyn(v));return ks.every(k=>{const st=hStem(k);return aw.some(x=>x.includes(k)||hStem(x)===st||cpre(x,k)>=Math.max(5,k.length-3)||vNum(x,k))})});if(r===2)WARN.push({w:plain(w)});return r>0}
+function uHit(w,v){const r=two(()=>{const ks=words(w),aw0=words(defSyn(v)),aw=LOOSE?aw0.concat(aw0.slice(1).map((x,i)=>aw0[i]+x)):aw0;   /* a tanuló 2026-12-07: two words written apart for one key compound (vér mennyisége = vérmennyiség) count, in orange */
+  return ks.every(k=>{const st=hStem(k);return aw.some(x=>x.includes(k)||hStem(x)===st||cpre(x,k)>=Math.max(5,k.length-3)||vNum(x,k))})});if(r===2)WARN.push({w:plain(w)});return r>0}
 // a tanuló 2026-11-23: show the answer with the wrong words marked and the correct text below it, with what was missing marked
 // the teachers' "hiányjel": a check mark with a bar, one per missing word (a tanuló drew it 2026-11-23)
 // a tanuló 2026-11-23: draw the move arrows of the error display (word in another place → its place in the key)
@@ -8410,7 +8412,7 @@ function defDiff(label,key,v,mis,exact){const kt=String(key).replace(/<[^>]+>/g,
   const misW=new Set((mis||[]).flatMap(x=>String(x).split(/\s+/)).map(nw).filter(Boolean));
   const K=kt.split(' ').filter(Boolean),A=String(v).trim().split(/\s+/).filter(Boolean),CMP=new Set();
   // a tanuló 2026-11-30: a compound written apart ("rögzítő sínnel" for "rögzítősínekkel") is one word of the key: shown orange wavy, not struck
-  for(let i=0;i+1<A.length;i++){const j=A[i]+A[i+1];if(!K.some(k=>mm(A[i],k))&&K.some(k=>{const a=nw(j),b=nw(k);return a.length>=6&&(a===b||plW(a)===plW(b))})){A.splice(i,2,A[i]+' '+A[i+1]);CMP.add(A[i])}}
+  for(let i=0;i+1<A.length;i++){const j=A[i]+A[i+1];if(!K.some(k=>mm(A[i],k))&&K.some(k=>{const a=nw(j),b=nw(k);return a.length>=6&&(a===b||plW(a)===plW(b)||hStem(a)===hStem(b))})){A.splice(i,2,A[i]+' '+A[i+1]);CMP.add(A[i])}}
   // word-level alignment (longest common subsequence), so a missing word is shown where it belongs in your answer
   const L=Array.from({length:A.length+1},()=>new Array(K.length+1).fill(0));
   for(let x=A.length-1;x>=0;x--)for(let y=K.length-1;y>=0;y--)L[x][y]=mm(A[x],K[y])?L[x+1][y+1]+1:Math.max(L[x+1][y],L[x][y+1]);
