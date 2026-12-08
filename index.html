@@ -8345,7 +8345,7 @@ const woEq=(a,v)=>{let A=woT(a),B=woT(v);if(A.length<2||B.length<2)return false;
   // a side/position/negation word must stay with the word after it (jobb pitvar ≠ bal pitvar, nem fertőző)
   const P=X=>X.map(plW),a2=P(A),b2=P(B),pairs=new Set(b2.slice(0,-1).map((w,i)=>w+' '+b2[i+1]));return a2.every((w,i)=>!WO_FIX.has(w)||i+1>=a2.length||pairs.has(w+' '+a2[i+1]))};
 const WO_FIX=new Set(['jobb','bal','felső','alsó','belső','külső','elülső','hátsó','középső','kis','nagy','első','második','harmadik','mély','felületes','nem','sem','ki','be','fel','le','el','át','vissza','előre','hátra','fokozott','csökkent','magas','alacsony','sok','kevés','több','kevesebb']);
-const acceptsStrict=(cell,v,star)=>{const n=norm(v);return !!n&&((LOOSE&&/\S\/\S/.test(String(v))&&!cell.acc.some(a=>String(a).includes('/'))&&slashExp(v).some(x=>acceptsStrict(cell,x,star)))||cell.acc.some(a=>noArt(norm(a))===noArt(n)||(LOOSE&&noArt(norm(a)).replace(/[ -]/g,'')===noArt(n).replace(/[ -]/g,''))||(LOOSE&&pfS(a)===pfS(v))||(LOOSE&&psS(a)===psS(v)&&String(a).trim().split(/\s+/).length!==String(v).trim().split(/\s+/).length)||   /* a tanuló 2026-12-07: a compound written apart with a possessive ending (vér mennyisége = vérmennyiség), orange */   /* a tanuló 2026-11-28: writing a compound together or apart is a spelling mistake (accepted with the warning) */(/\(/.test(a)&&noArt(norm(noPar(a)))===noArt(n))||plF(a)===plF(n)||(/\(/.test(a)&&plF(noPar(a))===plF(n)))||(/[\/,]/.test(String(v))&&cell.acc.some(a=>String(a).includes('/')&&slashSub(v,a)))||cell.acc.some(a=>sameBag(a,v))||(LOOSE&&cell.acc.some(a=>woEq(a,v)||(/\(/.test(a)&&woEq(noPar(a),v))))||(!!star&&!cell.nofuzzy&&cell.acc.some(a=>fuzzy(a,v)))||(!!cell.kw&&cell.kw.every(r=>r.test(n))))};
+const acceptsStrict=(cell,v,star)=>{const n=norm(v);return !!n&&((LOOSE&&/\S\/\S/.test(String(v))&&!cell.acc.some(a=>String(a).includes('/'))&&slashExp(v).some(x=>acceptsStrict(cell,x,star)))||cell.acc.some(a=>noArt(norm(a))===noArt(n)||(LOOSE&&noArt(norm(a)).replace(/[ -]/g,'')===noArt(n).replace(/[ -]/g,''))||(LOOSE&&pfS(a)===pfS(v))||(LOOSE&&psS(a)===psS(v)&&String(a).trim().split(/\s+/).length!==String(v).trim().split(/\s+/).length)||   /* a tanuló 2026-12-07: a compound written apart with a possessive ending (vér mennyisége = vérmennyiség), orange */   /* a tanuló 2026-11-28: writing a compound together or apart is a spelling mistake (accepted with the warning) */(/\(/.test(a)&&noArt(norm(noPar(a)))===noArt(n))||plF(a)===plF(n)||(/\(/.test(a)&&plF(noPar(a))===plF(n)))||(/[\/,]/.test(String(v))&&cell.acc.some(a=>String(a).includes('/')&&slashSub(v,a)))||(LOOSE&&!!cell.lacc&&cell.lacc.some(a=>noArt(norm(a))===noArt(n)||plF(a)===plF(n)||woEq(a,v)))||cell.acc.some(a=>sameBag(a,v))||(LOOSE&&cell.acc.some(a=>woEq(a,v)||(/\(/.test(a)&&woEq(noPar(a),v))))||(!!star&&!cell.nofuzzy&&cell.acc.some(a=>fuzzy(a,v)))||(!!cell.kw&&cell.kw.every(r=>r.test(n))))};
 // a tanuló 2026-10-04: in 1.2.2 Izom- és idegszövet every wording accepted on any paper counts for the same point everywhere
 (()=>{const POOLS=[
   ['zsigeri szervek és erek fala','a zsigeri szervek és erek falában található','a zsigeri szervek és az erek falában található','a zsigeri szervek és erek falában'],
@@ -8601,6 +8601,8 @@ Object.entries({"ch1-g2-6|0": [["o26-w2-11", 0]], "ch1-it-7|1": [["ch1-it-4", 1]
   X('ch2-i-09',1,['D-vitamin- és kalciumpótlás'],cr);X('ch2-i-10',2,['D-vitamin- és kalciumpótlás'],cr);X('ch2-i-07',-1,['D-vitamin- és kalciumpótlás'],cr);
   X('ch2-j2-03',1,['súlyos esetben műtét'],'másik feladatlapról: 2026.10.13.');/* a tanuló 2026-12-01: arthrosis kezelése, the 2026 paper also has műtét */X('ch2-j2-11',2,['súlyos esetben műtét'],'másik feladatlapról: 2026.10.13.')})();
 // a tanuló 2026-11-30: the same item worded differently on other papers (csípőficam tünetei) is accepted both ways and shown as the other solution
+// a tanuló 2026-12-08: vér szerepe: "a sejtektől" is accepted (orange) where the key says "a bomlástermékeket elszállítja a sejtekből"
+(()=>{const walk=o=>{if(!o||typeof o!=='object')return;if(Array.isArray(o.acc)&&o.acc.some(a=>/bomlástermék.*sejtekből/.test(a))){o.lacc=o.lacc||[];o.acc.filter(a=>/sejtekből/.test(a)).forEach(a=>{const x=a.replace(/sejtekből/,'sejtektől');if(!o.lacc.includes(x))o.lacc.push(x)})}Object.values(o).forEach(walk)};ALLSECS.forEach(s=>s._all.forEach(walk))})();
 (()=>{const SAME=[["hosszkülönbség az alsó végtagok között","az alsó végtagok hosszkülönbsége"],["a farredők ráncaszimmetriája","a farredők ráncainak aszimmetriája"],["D-vitamin-hiány","D-vitamin hiánya","A D-vitamin hiánya."]];
   const walk=o=>{if(!o||typeof o!=='object')return;if(Array.isArray(o.acc))SAME.forEach(g=>{if(o.acc.some(a=>g.includes(a))){g.forEach(x=>{if(!o.acc.includes(x))o.acc.push(x)});if(!Array.isArray(o.off)&&o.show)o.off=[o.show];if(Array.isArray(o.off))g.forEach(x=>{if(!o.off.includes(x))o.off.push(x)})}});Object.values(o).forEach(walk)};
   ALLSECS.forEach(s=>s._all.forEach(walk))})();
@@ -8832,7 +8834,7 @@ function score(t){
   const check=(box,m,items,single,lbl)=>{const usedC=new Set();box.forEach((el,i)=>{const v=el.value.trim();
     if(m[i]>=0){if(two(()=>acceptsStrict(items[m[i]],v,t.star))===2){const it=items[m[i]],wa=[...(it.off||[]),...it.acc].map(plain).find(a=>woEq(a,v));
       // a tanuló 2026-12-08: other word order: show the moved word orange with its arrow (full point), not a spelling note
-      if(wa){const d=defDiff('',wa,v,[],'list');d.label=lbl||'';(res.diffs=res.diffs||[]).push(d)}else WARN.push({v,ok:sh(it)})}return}
+      if(wa){const d=defDiff('',wa,v,[],'list');d.label=lbl||'';(res.diffs=res.diffs||[]).push(d)}else if(it.lacc&&it.lacc.some(a=>noArt(norm(a))===noArt(norm(v))||plF(a)===plF(v)||woEq(a,v)))WARN.push({v,ok:sh(it),alt:1});else WARN.push({v,ok:sh(it)})}return}
     const free=items.filter((_,j)=>!m.includes(j)).map(sh);
     // a tanuló 2026-11-19: the same answer typed twice counts once; say so instead of "nincs a megoldásban"
     const dupK=v?box.findIndex((e2,k)=>k!==i&&m[k]>=0&&(e2.value.trim().toLowerCase()===v.toLowerCase()||two(()=>acceptsStrict(items[m[k]],v,t.star))>0)):-1;
@@ -9186,7 +9188,8 @@ function render(){
 // what exactly was wrong, and which accent slips were let through (a tanuló 2026-10-16)
 function detailHTML(r){let h='';
   if(r.wrong&&r.wrong.length)h+=`<div class="miss"><b>Ami nem volt jó:</b><ul>${r.wrong.map(x=>`<li>${x}</li>`).join('')}</ul></div>`;
-  const w=[...new Map(WARN.map(x=>[JSON.stringify(x),x])).values()];
+  let w=[...new Map(WARN.map(x=>[JSON.stringify(x),x])).values()];
+  const wa=w.filter(x=>x.alt);if(wa.length)h+=`<div class="warn"><b>Nem szó szerint, de elfogadom:</b><ul>${wa.map(x=>`<li><span class="acc">„${esc(x.v)}”</span>, a megoldókulcsban: <b class="okw">${esc(x.ok)}</b></li>`).join('')}</ul></div>`;w=w.filter(x=>!x.alt);
   if(w.length)h+=`<div class="warn"><b>Elfogadtam, de a helyesírásod nem jó:</b><ul>${w.map(x=>x.v!==undefined?`<li>„${esc(x.v)}” helyesen: <b class="okw">${esc(x.ok)}</b></li>`:`<li>helyesen: <b class="okw">${esc(x.w)}</b></li>`).join('')}</ul></div>`;
   return h}
 function evaluate(sec,t){
