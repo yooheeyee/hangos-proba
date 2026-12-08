@@ -8338,7 +8338,14 @@ const accepts=(cell,v,star)=>two(()=>acceptsStrict(cell,v,star))>0;
 const psS=x=>{const L=LOOSE;LOOSE=false;try{return plF(x).split(' ').map(w=>w.replace(/^(.{3,}?)j?[ae]$/,'$1')).join('')}finally{LOOSE=L}};
 const pfS=x=>{const L=LOOSE;LOOSE=false;try{return plF(x).replace(/[ -]/g,'')}finally{LOOSE=L}};   // compound together/apart compared on the strict word forms
 const slashExp=v=>{const m=String(v).match(/(\S+)\/(\S+)/);return m?[String(v).replace(m[0],m[1]),String(v).replace(m[0],m[2])]:[]};   // a tanuló 2026-12-01: "pótlása/adása" counts if one of the two words is the key's (with the warning)
-const acceptsStrict=(cell,v,star)=>{const n=norm(v);return !!n&&((LOOSE&&/\S\/\S/.test(String(v))&&!cell.acc.some(a=>String(a).includes('/'))&&slashExp(v).some(x=>acceptsStrict(cell,x,star)))||cell.acc.some(a=>noArt(norm(a))===noArt(n)||(LOOSE&&noArt(norm(a)).replace(/[ -]/g,'')===noArt(n).replace(/[ -]/g,''))||(LOOSE&&pfS(a)===pfS(v))||(LOOSE&&psS(a)===psS(v)&&String(a).trim().split(/\s+/).length!==String(v).trim().split(/\s+/).length)||   /* a tanuló 2026-12-07: a compound written apart with a possessive ending (vér mennyisége = vérmennyiség), orange */   /* a tanuló 2026-11-28: writing a compound together or apart is a spelling mistake (accepted with the warning) */(/\(/.test(a)&&noArt(norm(noPar(a)))===noArt(n))||plF(a)===plF(n)||(/\(/.test(a)&&plF(noPar(a))===plF(n)))||(/[\/,]/.test(String(v))&&cell.acc.some(a=>String(a).includes('/')&&slashSub(v,a)))||cell.acc.some(a=>sameBag(a,v))||(!!star&&!cell.nofuzzy&&cell.acc.some(a=>fuzzy(a,v)))||(!!cell.kw&&cell.kw.every(r=>r.test(n))))};
+// a tanuló 2026-12-08: same words in another order are accepted everywhere (orange, full points); a compound written apart counts as one word
+const woT=x=>noArt(norm(x)).replace(/-/g,' ').split(' ').filter(Boolean);
+const woM=(X,Y)=>{const ys=new Set(Y.map(plW));for(let i=0;i+1<X.length;i++){const j=X[i]+X[i+1];if(!ys.has(plW(X[i]))&&ys.has(plW(j))){X.splice(i,2,j)}}return X};
+const woEq=(a,v)=>{let A=woT(a),B=woT(v);if(A.length<2||B.length<2)return false;B=woM(B,A);A=woM(A,B);const k=X=>X.map(plW).sort().join(' ');if(!(A.length===B.length&&k(A)===k(B)&&A.map(plW).join(' ')!==B.map(plW).join(' ')))return false;
+  // a side/position/negation word must stay with the word after it (jobb pitvar ≠ bal pitvar, nem fertőző)
+  const P=X=>X.map(plW),a2=P(A),b2=P(B),pairs=new Set(b2.slice(0,-1).map((w,i)=>w+' '+b2[i+1]));return a2.every((w,i)=>!WO_FIX.has(w)||i+1>=a2.length||pairs.has(w+' '+a2[i+1]))};
+const WO_FIX=new Set(['jobb','bal','felső','alsó','belső','külső','elülső','hátsó','középső','kis','nagy','első','második','harmadik','mély','felületes','nem','sem','ki','be','fel','le','el','át','vissza','előre','hátra','fokozott','csökkent','magas','alacsony','sok','kevés','több','kevesebb']);
+const acceptsStrict=(cell,v,star)=>{const n=norm(v);return !!n&&((LOOSE&&/\S\/\S/.test(String(v))&&!cell.acc.some(a=>String(a).includes('/'))&&slashExp(v).some(x=>acceptsStrict(cell,x,star)))||cell.acc.some(a=>noArt(norm(a))===noArt(n)||(LOOSE&&noArt(norm(a)).replace(/[ -]/g,'')===noArt(n).replace(/[ -]/g,''))||(LOOSE&&pfS(a)===pfS(v))||(LOOSE&&psS(a)===psS(v)&&String(a).trim().split(/\s+/).length!==String(v).trim().split(/\s+/).length)||   /* a tanuló 2026-12-07: a compound written apart with a possessive ending (vér mennyisége = vérmennyiség), orange */   /* a tanuló 2026-11-28: writing a compound together or apart is a spelling mistake (accepted with the warning) */(/\(/.test(a)&&noArt(norm(noPar(a)))===noArt(n))||plF(a)===plF(n)||(/\(/.test(a)&&plF(noPar(a))===plF(n)))||(/[\/,]/.test(String(v))&&cell.acc.some(a=>String(a).includes('/')&&slashSub(v,a)))||cell.acc.some(a=>sameBag(a,v))||(LOOSE&&cell.acc.some(a=>woEq(a,v)||(/\(/.test(a)&&woEq(noPar(a),v))))||(!!star&&!cell.nofuzzy&&cell.acc.some(a=>fuzzy(a,v)))||(!!cell.kw&&cell.kw.every(r=>r.test(n))))};
 // a tanuló 2026-10-04: in 1.2.2 Izom- és idegszövet every wording accepted on any paper counts for the same point everywhere
 (()=>{const POOLS=[
   ['zsigeri szervek és erek fala','a zsigeri szervek és erek falában található','a zsigeri szervek és az erek falában található','a zsigeri szervek és erek falában'],
@@ -8440,7 +8447,8 @@ function defDiff(label,key,v,mis,exact){const kt=String(key).replace(/<[^>]+>/g,
   flush();
   // a tanuló 2026-11-23: a word that is in the key but in another place (word order swapped) is not wrong: leave it unmarked and drop its missing mark
   const MV=[];
-  if(!exact)T.forEach(e=>{if(e.t!=='bad'||SKIP(nw(e.w)))return;const y2=K.findIndex((k,j)=>!usedK.has(j)&&!SKIP(nw(k))&&mm(e.w,k));if(y2<0)return;
+  T.forEach(e=>{if(e.t!=='bad'||SKIP(nw(e.w)))return;   // a tanuló 2026-12-08: moves are shown in every task type, lists too
+const y2=K.findIndex((k,j)=>!usedK.has(j)&&!SKIP(nw(k))&&mm(e.w,k));if(y2<0)return;
     usedK.add(y2);gk.add(y2);e.t='alt';e.mv=MV.length+1;MV.push({e,y2});T.forEach(g=>{if(g.t==='gap'){const q=g.ys.indexOf(y2);if(q>=0){g.ys.splice(q,1);g.ws.splice(q,1)}}})});
   const lev=(a,b)=>{const d=Array.from({length:a.length+1},(_,i)=>[i]);for(let j=1;j<=b.length;j++)d[0][j]=j;for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[a.length][b.length]};
   const near=(a,k)=>{a=nw(a);k=nw(k);return a.length>=4&&lev(a,k)<=Math.max(1,Math.floor(k.length/4))};
@@ -8822,7 +8830,9 @@ function score(t){
   const sh=it=>plain(it.show||it.acc[0]);
   // after matching typed answers to key items: note slips and wrong/empty fields
   const check=(box,m,items,single,lbl)=>{const usedC=new Set();box.forEach((el,i)=>{const v=el.value.trim();
-    if(m[i]>=0){if(two(()=>acceptsStrict(items[m[i]],v,t.star))===2)WARN.push({v,ok:sh(items[m[i]])});return}
+    if(m[i]>=0){if(two(()=>acceptsStrict(items[m[i]],v,t.star))===2){const it=items[m[i]],wa=[...(it.off||[]),...it.acc].map(plain).find(a=>woEq(a,v));
+      // a tanuló 2026-12-08: other word order: show the moved word orange with its arrow (full point), not a spelling note
+      if(wa){const d=defDiff('',wa,v,[],'list');d.label=lbl||'';(res.diffs=res.diffs||[]).push(d)}else WARN.push({v,ok:sh(it)})}return}
     const free=items.filter((_,j)=>!m.includes(j)).map(sh);
     // a tanuló 2026-11-19: the same answer typed twice counts once; say so instead of "nincs a megoldásban"
     const dupK=v?box.findIndex((e2,k)=>k!==i&&m[k]>=0&&(e2.value.trim().toLowerCase()===v.toLowerCase()||two(()=>acceptsStrict(items[m[k]],v,t.star))>0)):-1;
