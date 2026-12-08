@@ -8326,10 +8326,14 @@ const ENUM=s=>/(^|\s)(és|vagy)(\s|$)|,/.test(String(s).toLowerCase());
 const bag=s=>noArt(norm(s)).replace(/-/g,' ').split(' ').filter(Boolean).sort().join(' ');
 const sameBag=(a,v)=>{if(!ENUM(a))return false;const b=bag(v);return b.includes(' ')&&(bag(a)===b||(/\(/.test(a)&&bag(noPar(a))===b))};
 // a tanuló 2026-11-23: singular or plural does not change the meaning, so either counts (védőoltás = védőoltások, betegség = betegségek)
+const VD={izm:'izom',gyomr:'gyomor',tork:'torok',ajk:'ajak',körm:'köröm',mérg:'méreg',kebl:'kebel',ikr:'iker',term:'terem',álm:'álom',bokr:'bokor',sátr:'sátor',epr:'eper',majm:'majom',vászn:'vászon',haszn:'haszon',lepl:'lepel',fodr:'fodor'};
+const VDROP=w=>{const m=w.match(/(izm|gyomr|tork|ajk|körm|mérg|kebl|ikr|term|álm|bokr|sátr|epr|majm|vászn|haszn|lepl|fodr)$/);return m&&!/(izom|gyomor|torok|ajak)$/.test(w)?w.slice(0,-m[1].length)+VD[m[1]]:w};
 const plW=w=>{if(/n[ae]k$/.test(w))return w;w=w.replace(/^(.{3,}[ae])i$/,'$1');
   w=w.replace(/^(.{3,}[aáeéiíoóöőuúüű])v[ae]l$/,'$1').replace(/^(.{2,}?)([bcdfghjklmnprstvz])\2[ae]l$/,'$1$2').replace(/^(.{4,}[óőúűií])j[ae]$/,'$1').replace(/^(.{2,}[áé]s)[ae]$/,'$1');   // a tanuló 2026-12-01: possessive -a/-e after -ás/-és (kalcium pótlása = kalciumpótlás)
     // a tanuló 2026-11-30: -val/-vel (sínnel = sínekkel) and possessive -ja/-je (korrekciója = korrekció) do not change the meaning
-  const m=w.match(/^(.{3,})(ok|ek|ök|ak)$/)||w.match(/^(.{4,})(k)$/);return m?m[1].replace(/á$/,'a').replace(/é$/,'e'):w},plF=s=>noArt(norm(s)).split(' ').map(plW).join(' ');
+  // a tanuló 2026-12-08: plural before a case ending and vowel-dropping stems (simaizmokból = simaizomból, gyomrok = gyomor)
+  const cs=w.match(/^(.{3,}?)(ok|ek|ök|ak)(ból|ből|ban|ben|ba|be|ra|re|ról|ről|tól|től|hoz|hez|höz|nál|nél|kal|kel|ká|ké|ig|ért|on|en|ön|at|et|ot|öt)$/);const ac=w.match(/^(.*(?:izm|gyomr|tork|ajk|körm|mérg|kebl|ikr|álm|bokr|sátr|majm))(ot|öt|et|at)$/);if(ac)return VDROP(ac[1])+'at';if(cs)return VDROP(cs[1].replace(/á$/,'a').replace(/é$/,'e'))+cs[3];
+  const m=w.match(/^(.{3,})(ok|ek|ök|ak)$/)||w.match(/^(.{4,})(k)$/);return m?VDROP(m[1].replace(/á$/,'a').replace(/é$/,'e')):VDROP(w)},plF=s=>noArt(norm(s)).split(' ').map(plW).join(' ');
 const accepts=(cell,v,star)=>two(()=>acceptsStrict(cell,v,star))>0;
 const psS=x=>{const L=LOOSE;LOOSE=false;try{return plF(x).split(' ').map(w=>w.replace(/^(.{3,}?)j?[ae]$/,'$1')).join('')}finally{LOOSE=L}};
 const pfS=x=>{const L=LOOSE;LOOSE=false;try{return plF(x).replace(/[ -]/g,'')}finally{LOOSE=L}};   // compound together/apart compared on the strict word forms
